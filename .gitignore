@@ -1,0 +1,11 @@
+# ColdFusion logs
+*.log
+
+# Uploads folder - contains user profile pictures
+uploads/
+
+# ColdFusion compiled files
+WEB-INF/
+
+# Temp files
+*.tmp
