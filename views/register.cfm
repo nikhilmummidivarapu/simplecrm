@@ -3,7 +3,6 @@
     <cfif NOT isValid("regex", form.reg_pass, passwordRegex)>
         <cfset errorMsg = "Password must be 8+ chars with letters, numbers, and symbols (@##!$).">
     <cfelse>
-        <!--- CHECK USERNAME --->
         <cfquery name="checkUser" datasource="#application.dsn#">
             SELECT id FROM users
             WHERE username = <cfqueryparam value="#form.reg_user#" cfsqltype="cf_sql_varchar">
@@ -11,21 +10,21 @@
         <cfif checkUser.recordCount GT 0>
             <cfset errorMsg = "Username already taken. Please choose another.">
         <cfelse>
-            <!--- CHECK EMAIL --->
             <cfquery name="checkEmail" datasource="#application.dsn#">
                 SELECT id FROM users
                 WHERE email = <cfqueryparam value="#form.reg_email#" cfsqltype="cf_sql_varchar">
             </cfquery>
             <cfif checkEmail.recordCount GT 0>
-                <cfset errorMsg = "Email already registered. Please use a different email.">
+               <cfset errorMsg = "Email already registered. Please use a different email.">
             <cfelse>
-                <!--- REGISTER USER --->
+                <cfset hashedRegPass = hash(form.reg_pass, "SHA-256", "UTF-8")>
+
                 <cfset generatedOTP = randRange(100000, 999999)>
                 <cfquery datasource="#application.dsn#">
                     INSERT INTO users (username, password, email, otp_code, is_active, is_admin)
                     VALUES (
                         <cfqueryparam value="#form.reg_user#"  cfsqltype="cf_sql_varchar">,
-                        <cfqueryparam value="#form.reg_pass#"  cfsqltype="cf_sql_varchar">,
+                        <cfqueryparam value="#hashedRegPass#"  cfsqltype="cf_sql_varchar">,
                         <cfqueryparam value="#form.reg_email#" cfsqltype="cf_sql_varchar">,
                         <cfqueryparam value="#generatedOTP#"   cfsqltype="cf_sql_varchar">,
                         0,
@@ -38,7 +37,7 @@
                     from="admin@boloforms.com"
                     subject="Your BoloForms CRM Verification Code"
                     type="html">
-                    <h2>Welcome to BoloForms CRM!</h2>
+                    <h2>Welcome to  CRM!</h2>
                     <p>Your verification code is:</p>
                     <h1 style="color:##2563eb; letter-spacing:5px;">#generatedOTP#</h1>
                     <p>Enter this code on the verification page to activate your account.</p>
@@ -89,7 +88,7 @@
         </cfif>
 
         <cfif structKeyExists(url, "action") AND url.action EQ "verify">
-            <h2>Verify Account</h2>
+             <h2>Verify Account</h2>
             <p style="color:#64748b; font-size:0.9rem;">
                 We sent a 6 digit OTP code to your email.
                 Check your inbox and enter it below.

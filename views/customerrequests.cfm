@@ -1,6 +1,3 @@
-<cfif NOT (structKeyExists(session, "loggedIn") AND session.loggedIn)>
-    <cflocation url="index.cfm?module=login" addtoken="false">
-</cfif>
 
 <cfset request.pageTitle = "Customer Update Requests | CRM">
 
@@ -272,3 +269,4 @@ document.querySelector("form").addEventListener("submit", function() {
     document.getElementById("newValueHidden").value = value;
 });
 </script>
+<cfinclude template="../includes/homepage.cfm">

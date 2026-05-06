@@ -1,17 +1,8 @@
-<cfif NOT (structKeyExists(session, "loggedIn") AND session.loggedIn)>
-    <cflocation url="index.cfm?module=login" addtoken="false">
-</cfif>
-<cfif NOT (structKeyExists(session, "isAdmin") AND session.isAdmin)>
-    <cflocation url="index.cfm?module=dashboard" addtoken="false">
-</cfif>
 
 <cfset request.pageTitle = "Registered Users | CRM">
 
-<cfquery name="getAllUsers" datasource="#application.dsn#">
-    SELECT username, email, is_active, created_at
-    FROM   users
-    ORDER  BY username ASC
-</cfquery>
+<!--- GET ALL USERS VIA CONTROLLER --->
+<cfset getAllUsers = application.controller.fetchUsers()>
 
 <div style="max-width:900px; margin:2rem auto; padding:0 1rem;">
 
@@ -62,3 +53,4 @@
     </table>
 
 </div>
+<cfinclude template="../includes/homepage.cfm">

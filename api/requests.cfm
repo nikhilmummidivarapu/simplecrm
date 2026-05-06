@@ -1,60 +1,80 @@
 <cfcontent type="application/json">
+
 <cfset method = cgi.request_method>
-<cfset id     = structKeyExists(url, "id") ? url.id : 0>
+<cfset id     = structKeyExists(url, "id") ? val(url.id) : 0>
 
-<!--- GET --->
-<cfif method EQ "GET">
-    <cfif id GT 0>
-        <cfquery name="q" datasource="simpleCRM_DSN">
-            SELECT * FROM requests
-            WHERE id = <cfqueryparam value="#id#" cfsqltype="cf_sql_integer">
-        </cfquery>
-        <cfif q.recordCount>
-            <cfoutput>#serializeJSON(q)#</cfoutput>
+<cftry>
+
+    <!--- GET --->
+    <cfif method EQ "GET">
+        <cfif id GT 0>
+            <!--- Get single request by ID --->
+            <cfquery name="q" datasource="#application.dsn#">
+                SELECT * FROM requests
+                WHERE id = <cfqueryparam value="#id#" cfsqltype="cf_sql_integer">
+            </cfquery>
+            <cfif q.recordCount>
+                <cfoutput>#serializeJSON(q)#</cfoutput>
+            <cfelse>
+                <cfoutput>#serializeJSON({ success: false, message: "Request not found." })#</cfoutput>
+            </cfif>
         <cfelse>
-            <cfoutput>#serializeJSON({ success: false, message: "Request not found." })#</cfoutput>
+            <!--- Get all requests via controller --->
+            <cfset q = application.controller.fetchRequests()>
+            <cfoutput>#serializeJSON(q)#</cfoutput>
         </cfif>
-    <cfelse>
-        <cfquery name="q" datasource="simpleCRM_DSN">
-            SELECT * FROM requests ORDER BY created_at DESC
-        </cfquery>
-        <cfoutput>#serializeJSON(q)#</cfoutput>
     </cfif>
-</cfif>
 
-<!--- POST --->
-<cfif method EQ "POST">
-    <cfset body = deserializeJSON(toString(getHttpRequestData().content))>
-    <cfquery datasource="simpleCRM_DSN">
-        INSERT INTO requests (title, description, department, created_at)
-        VALUES (
-            <cfqueryparam value="#body.title#"             cfsqltype="cf_sql_varchar">,
-            <cfqueryparam value="#body.description ?: ''#" cfsqltype="cf_sql_longvarchar">,
-            <cfqueryparam value="#body.department  ?: ''#" cfsqltype="cf_sql_varchar">,
-            <cfqueryparam value="#now()#"                  cfsqltype="cf_sql_timestamp">
-        )
-    </cfquery>
-    <cfoutput>#serializeJSON({ success: true, message: "Request created." })#</cfoutput>
-</cfif>
+    <!--- POST - Create request via controller --->
+    <cfif method EQ "POST">
+        <cfset body = deserializeJSON(toString(getHttpRequestData().content))>
+        <cfset info = {
+            title       : structKeyExists(body, "title")       ? trim(body.title)       : "",
+            description : structKeyExists(body, "description") ? trim(body.description) : "",
+            department  : structKeyExists(body, "department")  ? trim(body.department)  : ""
+        }>
+        <cfset result = application.controller.createRequest(info)>
+        <cfif len(trim(result)) LT 11>
+            <cfoutput>#serializeJSON({ success: true,  message: "Request created." })#</cfoutput>
+        <cfelse>
+            <cfoutput>#serializeJSON({ success: false, message: "#result#" })#</cfoutput>
+        </cfif>
+    </cfif>
 
-<!--- PUT --->
-<cfif method EQ "PUT">
-    <cfset body = deserializeJSON(toString(getHttpRequestData().content))>
-    <cfquery datasource="simpleCRM_DSN">
-        UPDATE requests
-        SET title       = <cfqueryparam value="#body.title#"             cfsqltype="cf_sql_varchar">,
-            description = <cfqueryparam value="#body.description ?: ''#" cfsqltype="cf_sql_longvarchar">,
-            department  = <cfqueryparam value="#body.department  ?: ''#" cfsqltype="cf_sql_varchar">
-        WHERE id = <cfqueryparam value="#id#" cfsqltype="cf_sql_integer">
-    </cfquery>
-    <cfoutput>#serializeJSON({ success: true, message: "Request updated." })#</cfoutput>
-</cfif>
+    <!--- PUT - Update request via direct query (controller has no editRequest) --->
+    <cfif method EQ "PUT">
+        <cfset body = deserializeJSON(toString(getHttpRequestData().content))>
+        <cfif id GT 0>
+            <cfquery datasource="#application.dsn#">
+                UPDATE requests
+                SET title       = <cfqueryparam value="#structKeyExists(body, 'title')       ? trim(body.title)       : ''#" cfsqltype="cf_sql_varchar">,
+                    description = <cfqueryparam value="#structKeyExists(body, 'description') ? trim(body.description) : ''#" cfsqltype="cf_sql_longvarchar">,
+                    department  = <cfqueryparam value="#structKeyExists(body, 'department')  ? trim(body.department)  : ''#" cfsqltype="cf_sql_varchar">
+                WHERE id = <cfqueryparam value="#id#" cfsqltype="cf_sql_integer">
+            </cfquery>
+            <cfoutput>#serializeJSON({ success: true, message: "Request updated." })#</cfoutput>
+        <cfelse>
+            <cfoutput>#serializeJSON({ success: false, message: "Invalid request ID." })#</cfoutput>
+        </cfif>
+    </cfif>
 
-<!--- DELETE --->
-<cfif method EQ "DELETE">
-    <cfquery datasource="simpleCRM_DSN">
-        DELETE FROM requests
-        WHERE id = <cfqueryparam value="#id#" cfsqltype="cf_sql_integer">
-    </cfquery>
-    <cfoutput>#serializeJSON({ success: true, message: "Request deleted." })#</cfoutput>
-</cfif>
+    <!--- DELETE - Delete request via direct query (controller has no deleteRequest) --->
+    <cfif method EQ "DELETE">
+        <cfif id GT 0>
+            <cfquery datasource="#application.dsn#">
+                DELETE FROM requests
+                WHERE id = <cfqueryparam value="#id#" cfsqltype="cf_sql_integer">
+            </cfquery>
+            <cfoutput>#serializeJSON({ success: true, message: "Request deleted." })#</cfoutput>
+        <cfelse>
+            <cfoutput>#serializeJSON({ success: false, message: "Invalid request ID." })#</cfoutput>
+        </cfif>
+    </cfif>
+
+    <cfcatch type="any">
+        <cfoutput>#serializeJSON({ success: false, message: "Error: #cfcatch.message#" })#</cfoutput>
+    </cfcatch>
+
+</cftry>
+
+<cfabort>

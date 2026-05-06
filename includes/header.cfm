@@ -22,19 +22,29 @@
         WHERE id = <cfqueryparam value="#session.userID#" cfsqltype="cf_sql_integer">
     </cfquery>
 
+    <!--- SET PROFILE PIC PATH --->
+    <cfset navPicPath = "">
+    <cfif getNavPic.recordCount AND len(trim(getNavPic.profile_pic))>
+        <cfset navPicPath = trim(getNavPic.profile_pic)>
+    </cfif>
+
     <nav class="navbar">
         <a href="index.cfm?module=dashboard" class="nav-brand">CRM</a>
         <div style="display:flex; align-items:center; gap:0.75rem;">
             <a href="index.cfm?module=profile" style="text-decoration:none;">
-                <cfif len(trim(getNavPic.profile_pic))>
-                    <img src="<cfoutput>#getNavPic.profile_pic#</cfoutput>" class="nav-avatar">
+                <cfif len(navPicPath)>
+                    <cfoutput>
+                    <img src="#encodeForHTML(navPicPath)#"
+                         class="nav-avatar"
+                         onerror="this.outerHTML='<div class=\'nav-avatar-placeholder\'>#uCase(left(session.username, 1))#</div>'">
+                    </cfoutput>
                 <cfelse>
                     <div class="nav-avatar-placeholder">
                         <cfoutput>#uCase(left(session.username, 1))#</cfoutput>
                     </div>
                 </cfif>
             </a>
-            <span>Hi, <b><cfoutput>#session.username#</cfoutput></b></span>
+            <span>Hi, <b><cfoutput>#encodeForHTML(session.username)#</cfoutput></b></span>
             <button id="menuBtn" onclick="toggleMenu()"
                     style="background:none; border:none; padding:0.35rem 0.85rem;
                            cursor:pointer; font-size:0.9rem; color:#475569;
@@ -57,7 +67,7 @@
             My Profile
         </a>
 
-        <cfif session.isAdmin>
+        <cfif structKeyExists(session, "isAdmin") AND session.isAdmin>
             <hr style="border:none; border-top:1px solid ##f1f5f9; margin:0.25rem 0;">
             <a href="index.cfm?module=customers"
                style="display:block; padding:0.6rem 0.9rem; border-radius:0.5rem;
