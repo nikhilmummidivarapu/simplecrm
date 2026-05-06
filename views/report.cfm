@@ -1,6 +1,3 @@
-<cfif NOT (structKeyExists(session, "loggedIn") AND session.loggedIn)>
-    <cflocation url="login.cfm" addtoken="false">
-</cfif>
 
 <!--- GET DEPARTMENT FILTER --->
 <cfset filterDept = structKeyExists(url, "department") ? trim(url.department) : "">

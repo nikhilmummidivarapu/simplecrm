@@ -1,13 +1,13 @@
-<cfif NOT (structKeyExists(session, "loggedIn") AND session.loggedIn) OR NOT (structKeyExists(session, "isAdmin") AND session.isAdmin)>
-    <cflocation url="index.cfm?module=dashboard" addtoken="false">
-</cfif>
 
 <cfset request.pageTitle = "Admin Panel | CRM">
 <cfset currentView = structKeyExists(url, "view") ? url.view : "activity">
 <cfset perPage     = 15>
 
-<!--- ACTIVITY LOG --->
+<!--- ============================================================ --->
+<!--- ACTIVITY LOG - PAGINATION                                     --->
+<!--- ============================================================ --->
 <cfset actPage = structKeyExists(url, "page") ? max(1, int(url.page)) : 1>
+
 <cfquery name="countActivity" datasource="#application.dsn#">
     SELECT COUNT(*) AS total FROM activity_log
 </cfquery>
@@ -16,6 +16,7 @@
 <cfset actPage       = min(actPage, totalActPages)>
 <cfset actOffset     = (actPage - 1) * perPage>
 
+<!--- GET ACTIVITY LOGS VIA CONTROLLER (paginated) --->
 <cfquery name="getLogs" datasource="#application.dsn#">
     SELECT id, username, action, record_id, record_title, log_time
     FROM   activity_log
@@ -24,8 +25,11 @@
     OFFSET <cfqueryparam value="#actOffset#" cfsqltype="cf_sql_integer">
 </cfquery>
 
-<!--- LOGIN LOG --->
+<!--- ============================================================ --->
+<!--- LOGIN LOG - PAGINATION                                        --->
+<!--- ============================================================ --->
 <cfset loginPage = structKeyExists(url, "page") ? max(1, int(url.page)) : 1>
+
 <cfquery name="countLogins" datasource="#application.dsn#">
     SELECT COUNT(*) AS total FROM login_log
 </cfquery>
@@ -42,8 +46,11 @@
     OFFSET <cfqueryparam value="#loginOffset#" cfsqltype="cf_sql_integer">
 </cfquery>
 
-<!--- PDF DOWNLOAD LOG --->
+<!--- ============================================================ --->
+<!--- PDF LOG - PAGINATION                                          --->
+<!--- ============================================================ --->
 <cfset pdfPage = structKeyExists(url, "page") ? max(1, int(url.page)) : 1>
+
 <cfquery name="countPdfLogs" datasource="#application.dsn#">
     SELECT COUNT(*) AS total FROM pdf_download_log
 </cfquery>
@@ -52,6 +59,7 @@
 <cfset pdfPage       = min(pdfPage, totalPdfPages)>
 <cfset pdfOffset     = (pdfPage - 1) * perPage>
 
+<!--- GET PDF LOGS VIA CONTROLLER (paginated) --->
 <cfquery name="getPdfLogs" datasource="#application.dsn#">
     SELECT id, username, ip_address, download_time
     FROM   pdf_download_log
@@ -60,18 +68,20 @@
     OFFSET <cfqueryparam value="#pdfOffset#" cfsqltype="cf_sql_integer">
 </cfquery>
 
-<!--- USER SUMMARY --->
+<!--- ============================================================ --->
+<!--- USER SUMMARY - DIRECT QUERY (complex join not in controller)  --->
+<!--- ============================================================ --->
 <cfquery name="getUserSummary" datasource="#application.dsn#">
     SELECT
         u.username,
         u.email,
         u.is_active,
         u.profile_pic,
-        COUNT(DISTINCT ll.id)                                  AS login_count,
-        MAX(ll.login_time)                                     AS last_login,
-        SUM(CASE WHEN al.action = 'CREATE' THEN 1 ELSE 0 END) AS creates,
-        SUM(CASE WHEN al.action = 'UPDATE' THEN 1 ELSE 0 END) AS updates,
-        SUM(CASE WHEN al.action = 'DELETE' THEN 1 ELSE 0 END) AS deletes
+        COUNT(DISTINCT ll.id) AS login_count,
+        MAX(ll.login_time)    AS last_login,
+        COALESCE(SUM(CASE WHEN al.action = 'CREATE' THEN 1 ELSE 0 END), 0) AS creates,
+        COALESCE(SUM(CASE WHEN al.action = 'UPDATE' THEN 1 ELSE 0 END), 0) AS updates,
+        COALESCE(SUM(CASE WHEN al.action = 'DELETE' THEN 1 ELSE 0 END), 0) AS deletes
     FROM       users        u
     LEFT JOIN  login_log    ll ON ll.username = u.username
     LEFT JOIN  activity_log al ON al.username = u.username
@@ -79,15 +89,23 @@
     ORDER BY   login_count DESC
 </cfquery>
 
-<!--- STAT CARDS --->
-<cfquery name="qCounts" datasource="#application.dsn#">
-    SELECT
-        SUM(CASE WHEN action='CREATE' THEN 1 ELSE 0 END) AS creates,
-        SUM(CASE WHEN action='UPDATE' THEN 1 ELSE 0 END) AS updates,
-        SUM(CASE WHEN action='DELETE' THEN 1 ELSE 0 END) AS deletes
-    FROM activity_log
-</cfquery>
+<!--- ============================================================ --->
+<!--- STAT COUNTS VIA CONTROLLER                                    --->
+<!--- ============================================================ --->
+<cfset allLogs = application.controller.fetchLogs()>
 
+<cfset totalCreates = 0>
+<cfset totalUpdates = 0>
+<cfset totalDeletes = 0>
+<cfloop query="allLogs">
+    <cfif action EQ "CREATE"><cfset totalCreates++></cfif>
+    <cfif action EQ "UPDATE"><cfset totalUpdates++></cfif>
+    <cfif action EQ "DELETE"><cfset totalDeletes++></cfif>
+</cfloop>
+
+<!--- ============================================================ --->
+<!--- HTML OUTPUT                                                   --->
+<!--- ============================================================ --->
 <div style="max-width:1100px; margin:2rem auto; padding:0 1rem;">
 
     <h2 style="margin-bottom:0.25rem;">Admin Panel</h2>
@@ -95,7 +113,6 @@
         System activity, login history &amp; user stats
     </p>
 
-    <!--- STAT CARDS --->
     <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-number"><cfoutput>#totalActivity#</cfoutput></div>
@@ -111,19 +128,19 @@
         </div>
         <div class="stat-card">
             <div class="stat-number" style="color:#22c55e;">
-                <cfoutput>#qCounts.creates#</cfoutput>
+                <cfoutput>#totalCreates#</cfoutput>
             </div>
             <div class="stat-label">Records Created</div>
         </div>
         <div class="stat-card">
             <div class="stat-number" style="color:#f59e0b;">
-                <cfoutput>#qCounts.updates#</cfoutput>
+                <cfoutput>#totalUpdates#</cfoutput>
             </div>
             <div class="stat-label">Records Updated</div>
         </div>
         <div class="stat-card">
             <div class="stat-number" style="color:#ef4444;">
-                <cfoutput>#qCounts.deletes#</cfoutput>
+                <cfoutput>#totalDeletes#</cfoutput>
             </div>
             <div class="stat-label">Records Deleted</div>
         </div>
@@ -135,27 +152,26 @@
         </div>
     </div>
 
-    <!--- TABS --->
     <div class="admin-tabs">
         <a href="index.cfm?module=admin&view=activity"
            class="tab-btn <cfif currentView EQ 'activity'>active</cfif>">
-           Activity Log
+            Activity Log
         </a>
         <a href="index.cfm?module=admin&view=logins"
            class="tab-btn <cfif currentView EQ 'logins'>active</cfif>">
-           Login History
+            Login History
         </a>
         <a href="index.cfm?module=admin&view=users"
            class="tab-btn <cfif currentView EQ 'users'>active</cfif>">
-           User Summary
+            User Summary
         </a>
         <a href="index.cfm?module=admin&view=pdflog"
            class="tab-btn <cfif currentView EQ 'pdflog'>active</cfif>">
-           PDF Downloads
+            PDF Downloads
         </a>
     </div>
 
-    <!--- TAB: ACTIVITY LOG --->
+    <!--- ACTIVITY LOG TAB --->
     <cfif currentView EQ "activity">
         <h3 style="margin-bottom:1rem;">
             Activity Log
@@ -199,10 +215,10 @@
         <cfset pag_currentPage = actPage>
         <cfset pag_totalPages  = totalActPages>
         <cfset pag_baseURL     = "index.cfm?module=admin&view=activity">
-        <cfinclude template="../pagination.cfm">
+        <cfinclude template="./pagination.cfm">
     </cfif>
 
-    <!--- TAB: LOGIN HISTORY --->
+    <!--- LOGIN HISTORY TAB --->
     <cfif currentView EQ "logins">
         <h3 style="margin-bottom:1rem;">
             Login History
@@ -244,10 +260,10 @@
         <cfset pag_currentPage = loginPage>
         <cfset pag_totalPages  = totalLoginPages>
         <cfset pag_baseURL     = "index.cfm?module=admin&view=logins">
-        <cfinclude template="../pagination.cfm">
+        <cfinclude template="./pagination.cfm">
     </cfif>
 
-    <!--- TAB: USER SUMMARY --->
+    <!--- USER SUMMARY TAB --->
     <cfif currentView EQ "users">
         <h3 style="margin-bottom:1rem;">User Activity Summary</h3>
         <table>
@@ -271,7 +287,8 @@
                             <cfif len(trim(profile_pic))>
                                 <img src="#encodeForHTML(profile_pic)#"
                                      style="width:36px; height:36px; border-radius:50%;
-                                            object-fit:cover; border:2px solid ##e2e8f0;">
+                                            object-fit:cover; border:2px solid ##e2e8f0;"
+                                     onerror="this.outerHTML='<div style=\'width:36px;height:36px;border-radius:50%;background:##2563eb;color:white;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.9rem;\'>#uCase(left(username,1))#</div>'">
                             <cfelse>
                                 <div style="width:36px; height:36px; border-radius:50%;
                                             background:##2563eb; color:white; display:flex;
@@ -317,7 +334,7 @@
         </table>
     </cfif>
 
-    <!--- TAB: PDF DOWNLOADS --->
+    <!--- PDF DOWNLOAD LOG TAB --->
     <cfif currentView EQ "pdflog">
         <h3 style="margin-bottom:1rem;">
             PDF Download Log
@@ -359,7 +376,9 @@
         <cfset pag_currentPage = pdfPage>
         <cfset pag_totalPages  = totalPdfPages>
         <cfset pag_baseURL     = "index.cfm?module=admin&view=pdflog">
-        <cfinclude template="../pagination.cfm">
+        <cfinclude template="./pagination.cfm">
     </cfif>
+
+    <cfset request.breadcrumb = "Admin Panel">
 
 </div>

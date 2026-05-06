@@ -1,7 +1,3 @@
-<cfif NOT (structKeyExists(session, "loggedIn") AND session.loggedIn)>
-    <cflocation url="index.cfm?module=login" addtoken="false">
-</cfif>
-
 <cfset request.pageTitle = "Dashboard | CRM">
 
 <!--- GET DEPARTMENTS --->
@@ -178,7 +174,7 @@
     </cfoutput>
     <cfset pag_currentPage = currentPage>
     <cfset pag_totalPages  = totalPages>
-    <cfinclude template="../pagination.cfm">
+    <cfinclude template="./pagination.cfm">
     <cfabort>
 </cfif>
 
@@ -346,7 +342,7 @@
         </cfoutput>
         <cfset pag_currentPage = currentPage>
         <cfset pag_totalPages  = totalPages>
-        <cfinclude template="../pagination.cfm">
+        <cfinclude template="./pagination.cfm">
     </div>
 
 </div>

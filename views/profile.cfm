@@ -1,36 +1,46 @@
-<cfif NOT session.loggedIn>
-    <cflocation url="index.cfm?module=login" addtoken="false">
-</cfif>
 
 <cfset request.pageTitle = "My Profile | CRM">
+
+<!--- PATHS --->
+<cfset uploadDir   = "C:\ColdFusion2025\cfusion\wwwroot\coldfusfiles\simplecrm\uploads\">
+<cfset webBasePath = "/coldfusfiles/simplecrm/uploads/">
+
+<!--- CREATE FOLDER IF NOT EXISTS --->
+<cfif NOT directoryExists(uploadDir)>
+    <cfdirectory action="create" directory="#uploadDir#">
+</cfif>
 
 <!--- HANDLE UPLOAD --->
 <cfif structKeyExists(form, "uploadBtn")>
     <cfset allowedTypes = "jpg,jpeg,png,gif,webp">
     <cftry>
-        <cfset uploadDir = expandPath("../uploads/")>
-        <cfif NOT directoryExists(uploadDir)>
-            <cfdirectory action="create" directory="#uploadDir#">
-        </cfif>
         <cffile
             action="upload"
             filefield="profilePic"
             destination="#uploadDir#"
             nameconflict="makeunique"
             accept="image/jpeg,image/png,image/gif,image/webp">
+
         <cfset fileExt = lCase(listLast(cffile.serverFile, "."))>
+
         <cfif NOT listFind(allowedTypes, fileExt)>
             <cffile action="delete" file="#uploadDir##cffile.serverFile#">
             <cfset errorMsg = "Only JPG, PNG, GIF or WEBP files allowed.">
         <cfelse>
             <cfset newFileName = "user_#session.userID#.#fileExt#">
             <cfset newFilePath = uploadDir & newFileName>
+
+            <!--- Delete old file if exists --->
             <cfif fileExists(newFilePath)>
                 <cffile action="delete" file="#newFilePath#">
             </cfif>
+
+            <!--- Rename to final filename --->
             <cffile action="rename"
                     source="#uploadDir##cffile.serverFile#"
                     destination="#newFilePath#">
+
+            <!--- Resize to 200x200 --->
             <cfimage
                 action="resize"
                 source="#newFilePath#"
@@ -38,11 +48,15 @@
                 width="200"
                 height="200"
                 overwrite="true">
+
+            <!--- Save full web path to DB --->
             <cfquery datasource="#application.dsn#">
                 UPDATE users
-                SET profile_pic = <cfqueryparam value="uploads/#newFileName#" cfsqltype="cf_sql_varchar">
+                SET profile_pic = <cfqueryparam value="#webBasePath##newFileName#" cfsqltype="cf_sql_varchar">
                 WHERE id = <cfqueryparam value="#session.userID#" cfsqltype="cf_sql_integer">
             </cfquery>
+
+            <!--- Log activity --->
             <cfquery datasource="#application.dsn#">
                 INSERT INTO activity_log (username, action, record_id, record_title, log_time)
                 VALUES (
@@ -53,10 +67,12 @@
                     <cfqueryparam value="#now()#"                 cfsqltype="cf_sql_timestamp">
                 )
             </cfquery>
+
             <cfset successMsg = "Profile picture updated successfully!">
         </cfif>
+
         <cfcatch type="any">
-            <cfset errorMsg = "Upload failed: #cfcatch.message#">
+            <cfset errorMsg = "Upload failed: #cfcatch.message# | #cfcatch.detail#">
         </cfcatch>
     </cftry>
 </cfif>
@@ -67,16 +83,20 @@
         SELECT profile_pic FROM users
         WHERE id = <cfqueryparam value="#session.userID#" cfsqltype="cf_sql_integer">
     </cfquery>
-    <cfif len(trim(getPic.profile_pic))>
-        <cfset fullPath = expandPath("./#getPic.profile_pic#")>
-        <cfif fileExists(fullPath)>
-            <cffile action="delete" file="#fullPath#">
+
+    <cfif getPic.recordCount AND len(trim(getPic.profile_pic))>
+        <cfset diskFileName = listLast(getPic.profile_pic, "/")>
+        <cfset fullDiskPath = uploadDir & diskFileName>
+        <cfif fileExists(fullDiskPath)>
+            <cffile action="delete" file="#fullDiskPath#">
         </cfif>
     </cfif>
+
     <cfquery datasource="#application.dsn#">
         UPDATE users SET profile_pic = NULL
         WHERE id = <cfqueryparam value="#session.userID#" cfsqltype="cf_sql_integer">
     </cfquery>
+
     <cflocation url="index.cfm?module=profile" addtoken="false">
 </cfif>
 
@@ -107,8 +127,12 @@
 
         <div class="profile-pic-wrapper">
             <cfif len(trim(getUser.profile_pic))>
-                <img src="<cfoutput>#getUser.profile_pic#</cfoutput>"
-                     class="profile-pic-large" id="previewImg">
+                <cfoutput>
+                <img src="#encodeForHTML(getUser.profile_pic)#"
+                     class="profile-pic-large"
+                     id="previewImg"
+                     onerror="this.outerHTML='<div class=\'profile-pic-placeholder\' id=\'previewImg\'>#uCase(left(session.username,1))#</div>'">
+                </cfoutput>
             <cfelse>
                 <div class="profile-pic-placeholder" id="previewImg">
                     <cfoutput>#uCase(left(session.username, 1))#</cfoutput>

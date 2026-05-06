@@ -1,9 +1,3 @@
-<cfif NOT (structKeyExists(session, "loggedIn") AND session.loggedIn)>
-    <cflocation url="index.cfm?module=login" addtoken="false">
-</cfif>
-<cfif NOT (structKeyExists(session, "isAdmin") AND session.isAdmin)>
-    <cflocation url="index.cfm?module=dashboard" addtoken="false">
-</cfif>
 
 <cfset request.pageTitle = "Departments | CRM">
 
@@ -157,4 +151,5 @@
         </tbody>
     </table>
 
+<cfinclude template="../includes/homepage.cfm">
 </div>

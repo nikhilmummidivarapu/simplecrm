@@ -14,27 +14,27 @@
         <cfinclude template="routes/dashboard.cfm">
     </cfcase>
     <cfcase value="login">
-        <cfinclude template="login.cfm">
+        <cfinclude template="views/login.cfm">
     </cfcase>
     <cfcase value="register">
-        <cfinclude template="register.cfm">
+        <cfinclude template="views/register.cfm">
     </cfcase>
     <cfcase value="admin">
-        <cfinclude template="modules/admin.cfm">
+        <cfinclude template="views/admin.cfm">
     </cfcase>
     <cfcase value="profile">
-        <cfinclude template="modules/profile.cfm">
+        <cfinclude template="views/profile.cfm">
     </cfcase>
     <cfcase value="users">
-        <cfinclude template="modules/users.cfm">
+        <cfinclude template="views/users.cfm">
     </cfcase>
     <cfcase value="department">
-        <cfinclude template="modules/department.cfm">
+        <cfinclude template="views/department.cfm">
     </cfcase>
     <cfcase value="customerrequests">
-        <cfinclude template="modules/customerrequests.cfm">
+        <cfinclude template="views/customerrequests.cfm">
     </cfcase>
     <cfdefaultcase>
-        <cfinclude template="modules/dashboard.cfm">
+        <cfinclude template="views/dashboard.cfm">
     </cfdefaultcase>
 </cfswitch>
